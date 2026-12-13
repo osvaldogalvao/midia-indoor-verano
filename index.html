@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mídia Indoor webOS</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html {
+      width: 100%; height: 100%;
+      background-color: #000;
+      overflow: hidden;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      cursor: none; /* Esconde o cursor na TV */
+    }
+    #player-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+    .media-slide {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.8s ease-in-out;
+    }
+    .media-slide.active { opacity: 1; }
+
+    /* Barra inferior de informações e relógio */
+    #info-bar {
+      position: absolute;
+      bottom: 0; left: 0;
+      width: 100%; height: 70px;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 30px;
+      z-index: 10;
+      border-top: 3px solid #38bdf8;
+    }
+    #ticker {
+      font-size: 1.6rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      width: 82%;
+    }
+    #clock {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="player-container">
+    <div id="media-stage"></div>
+    <div id="info-bar">
+      <div id="ticker">Bem-vindo! Confira nossos avisos e programação atualizada.</div>
+      <div id="clock">00:00</div>
+    </div>
+  </div>
+
+  <script>
+    // 1. Configuração da Playlist (pode ser movida para um arquivo playlist.json externo)
+    let playlist = [
+      { type: 'image', src: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920', duration: 8000 },
+      { type: 'image', src: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=1920', duration: 8000 }
+      // Para vídeo MP4: { type: 'video', src: 'video.mp4' }
+    ];
+
+    let currentIndex = 0;
+    const stage = document.getElementById('media-stage');
+
+    function playNext() {
+      if (playlist.length === 0) return;
+      stage.innerHTML = ''; // Limpa o slide anterior para poupar memória da TV
+
+      const item = playlist[currentIndex];
+      let element;
+
+      if (item.type === 'image') {
+        element = document.createElement('img');
+        element.src = item.src;
+        element.className = 'media-slide active';
+        stage.appendChild(element);
+
+        setTimeout(() => {
+          currentIndex = (currentIndex + 1) % playlist.length;
+          playNext();
+        }, item.duration || 10000);
+
+      } else if (item.type === 'video') {
+        element = document.createElement('video');
+        element.src = item.src;
+        element.className = 'media-slide active';
+        element.autoplay = true;
+        element.muted = true; // Necessário para autoplay funcionar no navegador webOS
+        element.playsInline = true;
+        stage.appendChild(element);
+
+        element.onended = () => {
+          currentIndex = (currentIndex + 1) % playlist.length;
+          playNext();
+        };
+        element.onerror = () => {
+          currentIndex = (currentIndex + 1) % playlist.length;
+          playNext();
+        };
+      }
+    }
+
+    // 2. Relógio em tempo real
+    function updateClock() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('clock').textContent = `${hours}:${minutes}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 3. Atualização automática remota (verifica novo playlist.json a cada 5 minutos)
+    async function syncPlaylist() {
+      try {
+        const res = await fetch('playlist.json?t=' + Date.now());
+        if (res.ok) {
+          const data = await res.json();
+          if (data.items && data.items.length > 0) {
+            playlist = data.items;
+          }
+          if (data.ticker) {
+            document.getElementById('ticker').textContent = data.ticker;
+          }
+        }
+      } catch (e) {
+        console.log('Modo offline ou playlist local ativa.');
+      }
+    }
+    setInterval(syncPlaylist, 300000);
+
+    // Inicia o player
+    playNext();
+  </script>
+</body>
+</html>
