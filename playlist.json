@@ -1,0 +1,7 @@
+{
+  "ticker": "Aviso importante: Manutenção preventiva hoje das 14h às 16h.",
+  "items": [
+    { "type": "image", "src": "aviso1.jpg", "duration": 10000 },
+    { "type": "video", "src": "institucional.mp4" }
+  ]
+}
