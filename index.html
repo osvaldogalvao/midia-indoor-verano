@@ -11,7 +11,7 @@
       background-color: #000;
       overflow: hidden;
       font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      cursor: none; /* Esconde o cursor na TV */
+      cursor: none;
     }
     #player-container {
       position: relative;
@@ -33,7 +33,7 @@
       position: absolute;
       bottom: 0; left: 0;
       width: 100%; height: 70px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       color: #fff;
       display: flex;
       align-items: center;
@@ -42,18 +42,39 @@
       z-index: 10;
       border-top: 3px solid #38bdf8;
     }
-    #ticker {
-      font-size: 1.6rem;
-      font-weight: 500;
-      white-space: nowrap;
+
+    /* Container que delimita a área do letreiro */
+    #ticker-wrapper {
+      width: 84%;
       overflow: hidden;
-      width: 82%;
+      white-space: nowrap;
+      position: relative;
+      mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
     }
+
+    /* Texto animado em movimento contínuo */
+    #ticker {
+      display: inline-block;
+      padding-left: 100%;
+      font-size: 1.65rem;
+      font-weight: 500;
+      animation: marquee 22s linear infinite;
+    }
+
+    @keyframes marquee {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
     #clock {
       font-size: 2rem;
       font-weight: 700;
       color: #38bdf8;
       letter-spacing: 1px;
+      padding-left: 20px;
+      background: rgba(15, 23, 42, 0.92);
+      z-index: 2;
     }
   </style>
 </head>
@@ -62,25 +83,23 @@
   <div id="player-container">
     <div id="media-stage"></div>
     <div id="info-bar">
-      <div id="ticker">Bem-vindo! Confira nossos avisos e programação atualizada.</div>
+      <div id="ticker-wrapper">
+        <div id="ticker">Bem-vindo! Confira nossos avisos e programação atualizada.</div>
+      </div>
       <div id="clock">00:00</div>
     </div>
   </div>
 
   <script>
-    // 1. Configuração da Playlist (pode ser movida para um arquivo playlist.json externo)
-    let playlist = [
-      { type: 'image', src: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920', duration: 8000 },
-      { type: 'image', src: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=1920', duration: 8000 }
-      // Para vídeo MP4: { type: 'video', src: 'video.mp4' }
-    ];
-
+    let playlist = [];
     let currentIndex = 0;
+    let isPlaying = false;
     const stage = document.getElementById('media-stage');
 
     function playNext() {
       if (playlist.length === 0) return;
-      stage.innerHTML = ''; // Limpa o slide anterior para poupar memória da TV
+      isPlaying = true;
+      stage.innerHTML = '';
 
       const item = playlist[currentIndex];
       let element;
@@ -101,7 +120,7 @@
         element.src = item.src;
         element.className = 'media-slide active';
         element.autoplay = true;
-        element.muted = true; // Necessário para autoplay funcionar no navegador webOS
+        element.muted = true;
         element.playsInline = true;
         stage.appendChild(element);
 
@@ -116,7 +135,6 @@
       }
     }
 
-    // 2. Relógio em tempo real
     function updateClock() {
       const now = new Date();
       const hours = String(now.getHours()).padStart(2, '0');
@@ -126,7 +144,6 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // 3. Atualização automática remota (verifica novo playlist.json a cada 5 minutos)
     async function syncPlaylist() {
       try {
         const res = await fetch('playlist.json?t=' + Date.now());
@@ -134,19 +151,26 @@
           const data = await res.json();
           if (data.items && data.items.length > 0) {
             playlist = data.items;
+            if (!isPlaying) playNext();
           }
           if (data.ticker) {
-            document.getElementById('ticker').textContent = data.ticker;
+            const tickerEl = document.getElementById('ticker');
+            if (tickerEl.textContent !== data.ticker) {
+              tickerEl.textContent = data.ticker;
+            }
           }
         }
       } catch (e) {
-        console.log('Modo offline ou playlist local ativa.');
+        console.log('Aguardando conexão com playlist.json...');
       }
     }
-    setInterval(syncPlaylist, 300000);
 
-    // Inicia o player
-    playNext();
+    // Carrega o playlist.json imediatamente ao abrir e atualiza a cada 3 minutos
+    syncPlaylist();
+    setInterval(syncPlaylist, 180000);
+
+    // Refresh limpo a cada 6 horas para manter a memória da TV leve
+    setTimeout(() => location.reload(), 21600000);
   </script>
 </body>
 </html>
